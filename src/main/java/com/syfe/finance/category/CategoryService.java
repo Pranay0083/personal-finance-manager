@@ -1,7 +1,10 @@
 package com.syfe.finance.category;
 
+import com.syfe.finance.api.ApiException;
+import com.syfe.finance.auth.UserRepository;
 import com.syfe.finance.domain.AppUser;
 import com.syfe.finance.domain.Category;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,8 +22,10 @@ public class CategoryService {
             "Food", "Rent", "Transportation", "Entertainment", "Healthcare", "Utilities");
 
     private final CategoryRepository categories;
+    private final UserRepository users;
 
-    CategoryService(CategoryRepository categories) {
+    CategoryService(CategoryRepository categories, UserRepository users) {
+        this.users = users;
         this.categories = categories;
     }
 
@@ -31,5 +36,29 @@ public class CategoryService {
         defaults.add(new Category(user, "Salary", INCOME, false));
         EXPENSES.forEach(name -> defaults.add(new Category(user, name, EXPENSE, false)));
         categories.saveAll(defaults);
+    }
+
+    @Transactional(readOnly = true)
+    List<CategoryResponse> list(long ownerId) {
+        return categories.findByUserIdOrderById(ownerId).stream().map(CategoryResponse::from).toList();
+    }
+
+    @Transactional
+    CategoryResponse create(long ownerId, CreateCategoryRequest request) {
+        var category = new Category(users.getReferenceById(ownerId), request.name(), request.type(), true);
+        // The unique index also handles competing requests for the same name.
+        return CategoryResponse.from(categories.saveAndFlush(category));
+    }
+
+    @Transactional
+    void delete(long ownerId, String name) {
+        var category = categories.lockByOwnerAndName(ownerId, name.strip())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Category not found"));
+        if (!category.isCustom()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Default categories cannot be deleted");
+        }
+        // PostgreSQL checks both ledger and summary references before the lock is released.
+        categories.delete(category);
+        categories.flush();
     }
 }
