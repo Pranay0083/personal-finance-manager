@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: personal-finance-manager
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: render
+      - key: DB_HOST
+        fromDatabase:
+          name: finance-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: finance-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: finance-db
+          property: database
+      - key: SPRING_DATASOURCE_USERNAME
+        fromDatabase:
+          name: finance-db
+          property: user
+      - key: SPRING_DATASOURCE_PASSWORD
+        fromDatabase:
+          name: finance-db
+          property: password
+databases:
+  - name: finance-db
+    databaseName: finance
+    user: finance
+    postgresMajorVersion: "16"
+    region: singapore
+    plan: free
+    ipAllowList: []
