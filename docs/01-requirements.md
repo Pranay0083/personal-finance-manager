@@ -37,8 +37,8 @@ The backend exposes 17 operations under `/api`. The assignment defines functiona
 - Use Java 21, Maven and PostgreSQL. Measure unit test line coverage with JaCoCo.
 - Use decimal arithmetic with two fractional digits for money, one currency per account and no conversion. Reject excess monetary precision. Round percentages to two places, half up.
 - Use UTC for today and inclusive date boundaries. Break transaction date ties by descending ID. An empty period returns empty category maps and zero savings.
-- Include category IDs in category listings so clients can use the documented categoryId filter. Support the type filter required in the prose. Trim category names and compare case-insensitively, reserving default names. Different users may reuse custom names.
-- Accept partial updates as shown in the examples. Reject changes to immutable fields. Reject deletion of an in-use category with 400 and of a default with 403.
+- Return category IDs and identical isCustom and custom flags. Accept categoryId and category name filters together or separately. Support the type filter required in the prose. Trim category names and compare case-insensitively, reserving default names. Different users may reuse custom names.
+- Accept partial updates as shown in the examples. Ignore a supplied transaction date on PUT and return 200 for an otherwise valid request, including a date-only update. Reject changes to other immutable fields. Reject deletion of an in-use category with 400 and of a default with 403.
 - Require a goal start date before its target date. Count transactions from the start through today, including after the target date. Show actual net progress even when negative or above target. Calculate percentage as 100 × progress / target and remaining amount as max(target − progress, 0).
 - Require at least eight password characters including a letter and a digit, store only adaptive password hashes and use HttpOnly, SameSite cookies with Secure over HTTPS. Review validation rules against the supplied test script before implementation.
 
