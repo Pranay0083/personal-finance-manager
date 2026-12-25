@@ -18,4 +18,13 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Category c where c.user.id = :userId and lower(c.name) = lower(:name)")
     Optional<Category> lockByOwnerAndName(long userId, String name);
+
+    /** Resolves the requested category before acquiring multiple locks in ID order. */
+    @Query("select c.id from Category c where c.user.id = :userId and lower(c.name) = lower(:name)")
+    Optional<Long> findOwnedId(long userId, String name);
+
+    /** Serializes changes to both categories in a consistent order. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Category c where c.user.id = :userId and c.id in :ids order by c.id")
+    List<Category> lockOwnedInOrder(long userId, List<Long> ids);
 }
