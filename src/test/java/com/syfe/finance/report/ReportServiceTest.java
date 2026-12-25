@@ -55,6 +55,6 @@ class ReportServiceTest {
         var report = service.monthly(1, 2024, 2);
         assertThat(report.totalExpenses()).isEmpty();
         assertThat(report.totalIncome()).isEmpty();
-        assertThat(report.netSavings()).isEqualTo(new BigDecimal("0.00"));
+        assertThat(report.netSavings()).isEqualTo(BigDecimal.ZERO);
     }
 }
