@@ -19,6 +19,15 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
     @Query("select c from Category c where c.user.id = :userId and lower(c.name) = lower(:name)")
     Optional<Category> lockByOwnerAndName(long userId, String name);
 
+    /** Check both restricted foreign keys while the caller holds the category lock. */
+    @Query(value = """
+            SELECT EXISTS (SELECT 1 FROM financial_transaction
+                           WHERE user_id = :userId AND category_id = :categoryId)
+                OR EXISTS (SELECT 1 FROM monthly_category_summary
+                           WHERE user_id = :userId AND category_id = :categoryId)
+            """, nativeQuery = true)
+    boolean isReferenced(long userId, long categoryId);
+
     /** Resolves the requested category before acquiring multiple locks in ID order. */
     @Query("select c.id from Category c where c.user.id = :userId and lower(c.name) = lower(:name)")
     Optional<Long> findOwnedId(long userId, String name);

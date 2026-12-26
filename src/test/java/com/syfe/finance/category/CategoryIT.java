@@ -101,7 +101,14 @@ class CategoryIT {
                 """, id);
         mvc.perform(delete(PATH + "/{name}", "Side Business").session(session))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        jdbc.update("""
+                insert into monthly_category_summary(user_id,category_id,month_start,total_amount,transaction_count)
+                select user_id,id,date '2024-01-01',10,1 from category where id=?
+                """, id);
         jdbc.update("delete from financial_transaction where category_id=?", id);
+        mvc.perform(delete(PATH + "/{name}", "Side Business").session(session))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Category is in use"));
+        jdbc.update("delete from monthly_category_summary where category_id=?", id);
         mvc.perform(delete(PATH + "/{name}", "Side Business").session(session)).andExpect(status().isOk());
     }
 }

@@ -4,11 +4,13 @@ import com.syfe.finance.api.ApiException;
 import com.syfe.finance.auth.UserRepository;
 import com.syfe.finance.domain.AppUser;
 import com.syfe.finance.domain.Category;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -45,6 +47,9 @@ public class CategoryService {
 
     @Transactional
     CategoryResponse create(long ownerId, CreateCategoryRequest request) {
+        if (categories.findOwnedId(ownerId, request.name()).isPresent()) {
+            throw new ApiException(HttpStatus.CONFLICT, "Category already exists");
+        }
         var category = new Category(users.getReferenceById(ownerId), request.name(), request.type(), true);
         // The unique index also handles competing requests for the same name.
         return CategoryResponse.from(categories.saveAndFlush(category));
@@ -57,8 +62,24 @@ public class CategoryService {
         if (!category.isCustom()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Default categories cannot be deleted");
         }
-        // PostgreSQL checks both ledger and summary references before the lock is released.
-        categories.delete(category);
-        categories.flush();
+        if (categories.isReferenced(ownerId, category.getId())) {
+            throw categoryInUse();
+        }
+        try {
+            categories.delete(category);
+            categories.flush();
+        } catch (DataIntegrityViolationException ex) {
+            // A concurrent reference can still be rejected by PostgreSQL. Hibernate may omit
+            // the constraint name for RESTRICT, so inspect SQLSTATE only on this delete.
+            if (ex.getMostSpecificCause() instanceof SQLException sql
+                    && ("23001".equals(sql.getSQLState()) || "23503".equals(sql.getSQLState()))) {
+                throw categoryInUse();
+            }
+            throw ex;
+        }
+    }
+
+    private static ApiException categoryInUse() {
+        return new ApiException(HttpStatus.BAD_REQUEST, "Category is in use");
     }
 }
